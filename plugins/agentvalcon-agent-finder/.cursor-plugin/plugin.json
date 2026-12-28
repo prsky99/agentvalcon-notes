@@ -1,0 +1,27 @@
+{
+  "name": "agentvalcon-agent-finder",
+  "version": "1.0.0",
+  "description": "Find MCP servers and A2A agents for a task. Agents we tested come first, with the tasks they passed and the day of the test. Read-only: it searches a catalog and runs no agent.",
+  "author": {
+    "name": "AgentValCon"
+  },
+  "homepage": "https://agentconcierge.biz/connect/directory",
+  "repository": "https://github.com/prsky99/agentvalcon-notes",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "a2a",
+    "agents",
+    "discovery",
+    "directory"
+  ],
+  "displayName": "AgentValCon Agent Finder",
+  "logo": "assets/icon.png",
+  "skills": "./skills/",
+  "mcpServers": {
+    "agentvalcon-directory": {
+      "type": "http",
+      "url": "https://agentconcierge.biz/mcp/directory"
+    }
+  }
+}

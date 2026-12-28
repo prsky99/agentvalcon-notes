@@ -1,0 +1,21 @@
+{
+  "name": "agentvalcon",
+  "owner": {
+    "name": "AgentValCon"
+  },
+  "metadata": {
+    "description": "Two read-only plugins: short fact notes that save tokens on lookups, and a finder for tested MCP servers and A2A agents."
+  },
+  "plugins": [
+    {
+      "name": "agentvalcon-notes",
+      "source": "./plugins/agentvalcon-notes",
+      "description": "Save tokens on lookups: your assistant reads one short fact note instead of many pages. Notes cover taxes, benefits, public holidays and daily life in the US and South Korea, and developer APIs. Each names its sources and the day it was checked. Read-only."
+    },
+    {
+      "name": "agentvalcon-agent-finder",
+      "source": "./plugins/agentvalcon-agent-finder",
+      "description": "Find MCP servers and A2A agents for a task. Agents we tested come first, with the tasks they passed and the day of the test. Read-only: it searches a catalog and runs no agent."
+    }
+  ]
+}

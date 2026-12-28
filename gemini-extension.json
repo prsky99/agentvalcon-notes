@@ -1,0 +1,10 @@
+{
+  "name": "agentvalcon-notes",
+  "version": "1.0.0",
+  "description": "Save tokens on lookups: your assistant reads one short fact note instead of many pages. Notes cover taxes, benefits, public holidays and daily life in the US and South Korea, and developer APIs. Each names its sources and the day it was checked. Read-only.",
+  "mcpServers": {
+    "agentvalcon-notes": {
+      "httpUrl": "https://agentconcierge.biz/mcp/notes"
+    }
+  }
+}

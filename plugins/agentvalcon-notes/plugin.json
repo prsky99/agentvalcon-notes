@@ -1,0 +1,47 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "agentvalcon-notes",
+  "version": "1.0.0",
+  "description": "Save tokens on lookups: your assistant reads one short fact note instead of many pages. Notes cover taxes, benefits, public holidays and daily life in the US and South Korea, and developer APIs. Each names its sources and the day it was checked. Read-only.",
+  "author": {
+    "name": "AgentValCon",
+    "url": "https://agentconcierge.biz"
+  },
+  "homepage": "https://agentconcierge.biz/connect/notes",
+  "repository": "https://github.com/prsky99/agentvalcon-notes",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "save tokens",
+    "facts",
+    "taxes",
+    "holidays",
+    "reference"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "AgentValCon Notes",
+        "shortDescription": "Save tokens on lookups",
+        "longDescription": "Save tokens on lookups. Your assistant reads one short note instead of searching the web and reading many pages.\n\nFact notes cover taxes, benefits, public holidays, official dates and daily life in the United States and South Korea, and limits and formats of public developer APIs. Each note names its sources and the day it was checked.\n\nTwo read-only tools: search_notes finds notes, read_note returns one. No account or key. General information, not legal or tax advice.",
+        "developerName": "AgentValCon",
+        "category": "Productivity",
+        "capabilities": [
+          "Search fact notes by subject and place",
+          "Read a note with its sources and the day it was checked"
+        ],
+        "websiteURL": "https://agentconcierge.biz/connect/notes",
+        "supportURL": "https://agentconcierge.biz/new/en/contact.html",
+        "privacyPolicyURL": "https://agentconcierge.biz/privacy",
+        "termsOfServiceURL": "https://agentconcierge.biz/terms",
+        "defaultPrompt": [
+          "What changes in Ohio state taxes in 2027? Include sources.",
+          "Which public holidays does Illinois have in 2027?",
+          "What are the rate limits of the GitHub REST API?"
+        ],
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}

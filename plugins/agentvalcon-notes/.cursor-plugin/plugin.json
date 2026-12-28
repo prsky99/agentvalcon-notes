@@ -1,0 +1,28 @@
+{
+  "name": "agentvalcon-notes",
+  "version": "1.0.0",
+  "description": "Save tokens on lookups: your assistant reads one short fact note instead of many pages. Notes cover taxes, benefits, public holidays and daily life in the US and South Korea, and developer APIs. Each names its sources and the day it was checked. Read-only.",
+  "author": {
+    "name": "AgentValCon"
+  },
+  "homepage": "https://agentconcierge.biz/connect/notes",
+  "repository": "https://github.com/prsky99/agentvalcon-notes",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "save tokens",
+    "facts",
+    "taxes",
+    "holidays",
+    "reference"
+  ],
+  "displayName": "AgentValCon Notes",
+  "logo": "assets/icon.png",
+  "skills": "./skills/",
+  "mcpServers": {
+    "agentvalcon-notes": {
+      "type": "http",
+      "url": "https://agentconcierge.biz/mcp/notes"
+    }
+  }
+}

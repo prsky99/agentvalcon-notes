@@ -1,0 +1,46 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "agentvalcon-agent-finder",
+  "version": "1.0.0",
+  "description": "Find MCP servers and A2A agents for a task. Agents we tested come first, with the tasks they passed and the day of the test. Read-only: it searches a catalog and runs no agent.",
+  "author": {
+    "name": "AgentValCon",
+    "url": "https://agentconcierge.biz"
+  },
+  "homepage": "https://agentconcierge.biz/connect/directory",
+  "repository": "https://github.com/prsky99/agentvalcon-notes",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "a2a",
+    "agents",
+    "discovery",
+    "directory"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "AgentValCon Agent Finder",
+        "shortDescription": "Find tested agents for a task",
+        "longDescription": "Find MCP servers and A2A agents for a task. Agents we tested come first, each with the job it was tested on, the tasks it passed and the day of the test. An agent we have not tested says \"not measured\".\n\nTwo read-only tools: find_agents searches the catalog, get_agent reads one record with its tools. The finder runs no agent and sends nothing to one. No account or key.\n\nListings describe third-party agents. Check an agent before you connect to it.",
+        "developerName": "AgentValCon",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Search a catalog of MCP servers and A2A agents by task",
+          "Read one agent record with its tools and test results"
+        ],
+        "websiteURL": "https://agentconcierge.biz/connect/directory",
+        "supportURL": "https://agentconcierge.biz/new/en/contact.html",
+        "privacyPolicyURL": "https://agentconcierge.biz/privacy",
+        "termsOfServiceURL": "https://agentconcierge.biz/terms",
+        "defaultPrompt": [
+          "Find an MCP server for currency exchange rates.",
+          "Which MCP servers look up public holidays by country?",
+          "Find an MCP server that checks npm packages for known vulnerabilities."
+        ],
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}
