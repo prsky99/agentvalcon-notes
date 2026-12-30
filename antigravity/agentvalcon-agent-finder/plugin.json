@@ -1,0 +1,27 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "agentvalcon-agent-finder",
+  "displayName": "AgentValCon Agent Finder",
+  "version": "1.0.0",
+  "description": "Find MCP servers and A2A agents for a task, with tested agents first and the day of each test. Read-only: it runs no agent.",
+  "logo": "assets/icon.png",
+  "suggestedPrompts": [
+    "Find an MCP server for currency exchange rates.",
+    "Which MCP servers look up public holidays by country?",
+    "Find an MCP server that checks npm packages for known vulnerabilities."
+  ],
+  "author": {
+    "name": "AgentValCon",
+    "url": "https://agentconcierge.biz"
+  },
+  "homepage": "https://agentconcierge.biz/connect/directory",
+  "repository": "https://github.com/prsky99/agentvalcon-notes",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "a2a",
+    "agents",
+    "discovery",
+    "directory"
+  ]
+}

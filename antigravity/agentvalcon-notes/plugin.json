@@ -1,0 +1,28 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "agentvalcon-notes",
+  "displayName": "AgentValCon Notes",
+  "version": "1.0.0",
+  "description": "Read one short, sourced fact note instead of many web pages: US and Korean taxes, benefits, holidays and developer API facts.",
+  "logo": "assets/icon.png",
+  "suggestedPrompts": [
+    "What changes in Ohio state taxes in 2027? Include sources.",
+    "Which public holidays does Illinois have in 2027?",
+    "What are the rate limits of the GitHub REST API?"
+  ],
+  "author": {
+    "name": "AgentValCon",
+    "url": "https://agentconcierge.biz"
+  },
+  "homepage": "https://agentconcierge.biz/connect/notes",
+  "repository": "https://github.com/prsky99/agentvalcon-notes",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "save tokens",
+    "facts",
+    "taxes",
+    "holidays",
+    "reference"
+  ]
+}
