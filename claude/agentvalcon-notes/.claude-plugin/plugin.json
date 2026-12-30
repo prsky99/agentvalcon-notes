@@ -1,5 +1,6 @@
 {
   "name": "agentvalcon-notes",
+  "displayName": "AgentValCon Notes",
   "version": "1.0.0",
   "description": "Save tokens on lookups: your assistant reads one short fact note instead of many pages. Notes cover taxes, benefits, public holidays and daily life in the US and South Korea, and developer APIs. Each names its sources and the day it was checked. Read-only.",
   "author": {
@@ -18,5 +19,8 @@
     "reference"
   ],
   "icon": ".claude-plugin/icon.png",
-  "privacyPolicyUrl": "https://agentconcierge.biz/privacy"
+  "privacyPolicyUrl": "https://agentconcierge.biz/privacy",
+  "supportUrl": "https://agentconcierge.biz/new/en/contact.html",
+  "documentationUrl": "https://agentconcierge.biz/connect/notes",
+  "termsOfServiceUrl": "https://agentconcierge.biz/terms"
 }
