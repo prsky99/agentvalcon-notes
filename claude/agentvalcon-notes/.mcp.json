@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "agentvalcon-notes": {
+      "type": "http",
+      "url": "https://agentconcierge.biz/mcp/notes"
+    }
+  }
+}
