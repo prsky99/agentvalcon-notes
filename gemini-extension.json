@@ -1,10 +1,13 @@
 {
   "name": "agentvalcon-notes",
-  "version": "1.0.0",
-  "description": "Save tokens on lookups: your assistant reads one short fact note instead of many pages. Notes cover taxes, benefits, public holidays and daily life in the US and South Korea, and developer APIs. Each names its sources and the day it was checked. Read-only.",
+  "version": "1.1.0",
+  "description": "Two read-only tools. Notes: read one short fact note with sources instead of many pages (US and South Korea taxes, benefits, holidays; developer APIs). Agent Finder: find MCP servers and A2A agents for a task, tested ones first. No account, no key.",
   "mcpServers": {
     "agentvalcon-notes": {
       "httpUrl": "https://agentconcierge.biz/mcp/notes"
+    },
+    "agentvalcon-directory": {
+      "httpUrl": "https://agentconcierge.biz/mcp/directory"
     }
   }
 }

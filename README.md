@@ -26,11 +26,10 @@ Both servers are remote and read-only. There is no account, no key and no hook.
 /plugin install agentvalcon-agent-finder@agentvalcon
 ```
 
-**Gemini CLI** (this repository installs the notes; the finder is added as a server)
+**Gemini CLI** (one extension with both servers)
 
 ```
 gemini extensions install https://github.com/prsky99/agentvalcon-notes
-gemini mcp add --transport http agentvalcon-directory https://agentconcierge.biz/mcp/directory
 ```
 
 **Cursor and other MCP clients:** add either server address above as a remote MCP server (Streamable HTTP, no sign-in).
