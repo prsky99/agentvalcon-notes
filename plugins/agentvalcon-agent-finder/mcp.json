@@ -3,14 +3,7 @@
   "mcpServers": {
     "agentvalcon-directory": {
       "type": "streamable-http",
-      "url": "https://agentconcierge.biz/mcp/directory",
-      "extensions": {
-        "com.openai": {
-          "auth": {
-            "type": "none"
-          }
-        }
-      }
+      "url": "https://agentconcierge.biz/mcp/directory"
     }
   }
 }
