@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentvalcon"
+version = "0.1.0"
+description = "Find AI agents (MCP and A2A) for a task and read free fact notes. Read-only, no key, no dependencies."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "AgentValCon"}]
+keywords = ["mcp", "a2a", "ai-agents", "agent-discovery", "notes"]
+classifiers = ["Programming Language :: Python :: 3", "Operating System :: OS Independent", "Typing :: Typed"]
+dependencies = []
+
+[project.urls]
+Homepage = "https://agentconcierge.biz"
+Documentation = "https://agentconcierge.biz/connect"
+Source = "https://github.com/prsky99/agentvalcon-notes"
+
+[tool.setuptools]
+packages = ["agentvalcon"]
+
+[tool.setuptools.package-data]
+agentvalcon = ["py.typed"]

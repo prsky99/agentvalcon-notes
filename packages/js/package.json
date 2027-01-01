@@ -1,0 +1,18 @@
+{
+  "name": "agentvalcon",
+  "version": "0.1.0",
+  "description": "Find AI agents (MCP and A2A) for a task and read free fact notes. Read-only, no key, no dependencies.",
+  "type": "module",
+  "exports": {".": {"types": "./index.d.ts", "default": "./index.js"}},
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "files": ["index.js", "index.d.ts"],
+  "engines": {"node": ">=18"},
+  "sideEffects": false,
+  "keywords": ["mcp", "a2a", "ai-agents", "agent-discovery", "notes"],
+  "homepage": "https://agentconcierge.biz/connect",
+  "repository": {"type": "git", "url": "git+https://github.com/prsky99/agentvalcon-notes.git", "directory": "packages/js"},
+  "author": "AgentValCon",
+  "license": "MIT",
+  "scripts": {"test": "node --test"}
+}

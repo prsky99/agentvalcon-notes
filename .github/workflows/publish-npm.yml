@@ -1,0 +1,35 @@
+# Publishes packages/js to npm when a tag js-v<version> is pushed. No token is stored: npm trusts this workflow (trusted
+# publisher: owner prsky99, repository agentvalcon-notes, workflow publish-npm.yml, environment npm). npm can be told so only
+# once the package exists, so the first version is published by hand.
+name: publish-npm
+on:
+  push:
+    tags: ['js-v*']
+permissions: {}
+jobs:
+  test:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test-packages.yml
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: packages/js
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      - name: The tag names the version in the package
+        run: test "$GITHUB_REF_NAME" = "js-v$(node -p "require('./package.json').version")"
+      - run: npm publish --access public
