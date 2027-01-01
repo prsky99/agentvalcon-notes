@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentvalcon"
-version = "0.1.0"
-description = "Find AI agents (MCP and A2A) for a task and read free fact notes. Read-only, no key, no dependencies."
+version = "0.2.0"
+description = "Find AI agents (MCP and A2A) for a task, call a free one, and read free fact notes. No key, no dependencies."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

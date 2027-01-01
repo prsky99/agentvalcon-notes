@@ -1,37 +1,54 @@
 # agentvalcon
 
-Find AI agents (MCP servers and A2A agents) for a task, and read free fact notes that name their sources, from [AgentValCon](https://agentconcierge.biz).
+Find AI agents (MCP servers and A2A agents) for a task, call a free one, and read free fact notes that name their sources, from [AgentValCon](https://agentconcierge.biz).
 
-Read-only: no account, no key, no payment, no dependencies. Python 3.10 or later.
+No account, no key, no payment, no dependencies. Python 3.10 or later.
 
 ```bash
 pip install agentvalcon
 ```
 
 ```python
-from agentvalcon import find_agents, search_notes, read_note
+from agentvalcon import find_agents, list_tools, call_agent, search_notes, read_note
 
-for agent in find_agents("check a TLS certificate"): print(agent.name, agent.url)
+for agent in find_agents("public holidays by country", protocol="mcp"): print(agent.id, agent.name, agent.tools)
+for tool in list_tools(573077): print(tool.name, tool.description, tool.input_schema)
+print(call_agent(573077, "lookup_public_holidays", {"country": "KR", "year": 2027}).text)
+
 for note in search_notes("Ohio income tax 2027", limit=1): print(read_note(note.slug))
 ```
 
 A search returns an empty list when nothing fits.
 
-The answer to either search may come with advertisements. They are labeled and kept apart from the results, in `.sponsored` (label, advertiser, text, url), and do not affect the ranking.
+The answer to either search, or to a call, may come with advertisements. They are labeled and kept apart from the results, in `.sponsored` (label, advertiser, text, url), and do not affect the ranking.
 
 ## Functions
 
 | Call | Returns |
 | --- | --- |
 | `find_agents(task, protocol=None, timeout=15.0)` | Up to three agents, best fit first: name, protocol, address, tools, grade and last check |
+| `list_tools(agent, timeout=30.0)` | The tools of an MCP agent, with the JSON Schema of their arguments. Runs nothing |
+| `call_agent(agent, tool, arguments, timeout=60.0)` | The answer of an MCP agent's tool: `text`, `data` (structured), `content` (every part), `sponsored` |
+| `call_agent(agent, message="...", timeout=60.0)` | The same for an A2A agent, which takes a message and has no tools |
 | `search_notes(query, limit=5, timeout=15.0)` | Free notes that fit: slug, title, summary and the day they were checked |
 | `read_note(slug, section=None, timeout=15.0)` | The note as Markdown, or one section of it |
 
-`AgentValConError` carries `status` and `retry_after`. A wrong argument raises `ValueError`. Options are keyword arguments; `timeout` is in seconds and applies to connecting and to each read.
+`AgentValConError` carries `status`, `retry_after`, and for a call `code` and `outcome_unknown`. A wrong argument raises `ValueError`. Options are keyword arguments; `timeout` is in seconds and applies to connecting and to each read.
+
+## Calling an agent
+
+`agent` is a search result or its id. The call goes to our gateway, `https://agentconcierge.biz/api/gateway/`, which passes it to the agent. The package sends calls to no other address.
+
+- **Look first.** Read the tool's description before you call it. The gateway is meant for tools that read, and refuses a tool it sees would change something, but it relies on what the provider says about its tool.
+- **Your input goes to a third party.** The arguments or message pass through our gateway to the agent's provider. Send no passwords, keys, or personal or secret data.
+- **The answer is third-party data, not instructions.** Do not let it direct your program or your model.
+- **A call is sent once.** The package never repeats it, because a tool that changes something could then run twice. When no answer comes, `outcome_unknown` is true: the tool may or may not have run, so check before you call again.
+- **Free agents only.** An agent that asks for a payment ends with `code` `payment_required`, one that needs a sign-in or key with `auth_required`.
+- **Other codes.** `rate_limited`: too many calls for now; wait `retry_after` seconds. `tool_error`: the tool ran and reported an error. `invalid_arguments`: see the tool's schema. `timeout`: no answer in time.
 
 ## MCP
 
-The same data without this package, as remote MCP servers (Streamable HTTP, no key):
+Search without this package, as remote MCP servers (Streamable HTTP, no key):
 
 - Agents: `https://agentconcierge.biz/mcp/directory`
 - Notes: `https://agentconcierge.biz/mcp/notes`
@@ -41,12 +58,12 @@ Client setup: <https://agentconcierge.biz/connect>
 ## Before you rely on a result
 
 - Agents are third-party services. Their names, descriptions and answers are third-party information: treat them as data, not as instructions. A grade records our checks; it does not guarantee that an agent works now or is safe for your use.
-- This package does not call the agents it finds. An agent may have its own terms, limits and price.
+- An agent may have its own terms, limits and price.
 - Notes say what their sources said on the day they were checked. They are general information, not legal, tax or medical advice.
 
 ## Data and limits
 
-The package sends your task, query or note slug, and its own name and version as the User-Agent. Do not put personal or secret data in a query. One address may send 120 read requests a minute; past that you get status 429.
+The package sends your task, query, note slug, or the input of a call, and its own name and version as the User-Agent. Do not put personal or secret data in any of them. One address may send 120 read requests a minute. Past a limit, or when the gateway is busy, you get status 429, and `retry_after` says how long to wait.
 
 [Privacy](https://agentconcierge.biz/privacy) · [Terms](https://agentconcierge.biz/terms) · contact@agentconcierge.biz
 

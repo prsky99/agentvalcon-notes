@@ -2,7 +2,7 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AgentValConError, VERSION, findAgents, readNote, searchNotes } from './index.js';
+import { AgentValConError, VERSION, callAgent, findAgents, listTools, readNote, searchNotes } from './index.js';
 
 const realFetch = globalThis.fetch;
 let seen = [];
@@ -88,6 +88,105 @@ test('the time limit and a broken connection', async () => {
   await assert.rejects(findAgents('x', { timeoutMs: 20 }), /No answer within 20 ms/);
   globalThis.fetch = async () => { throw new TypeError('fetch failed', { cause: new Error('ECONNREFUSED') }); };
   await assert.rejects(findAgents('x'), (error) => error instanceof AgentValConError && error.status === null && /Could not connect.*ECONNREFUSED/.test(error.message));
+});
+
+const sent = () => JSON.parse(seen.at(-1).options.body);
+
+test('listTools reads every page', async () => {
+  const pages = [
+    { result: { tools: [{ name: 'get', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true } }, null], nextCursor: 'p2' } },
+    { result: { tools: [{ name: 'put' }] } },
+  ];
+  const cursors = [];
+  globalThis.fetch = async (url, options) => {
+    cursors.push(JSON.parse(options.body).params);
+    return new Response(JSON.stringify(pages.shift()));
+  };
+  const tools = await listTools(7);
+  assert.deepEqual(tools.map((tool) => [tool.name, tool.inputSchema, tool.readOnly]), [['get', { type: 'object' }, true], ['put', {}, null]]);
+  assert.deepEqual(cursors, [{}, { cursor: 'p2' }]);
+});
+
+test('callAgent calls a tool through our gateway', async () => {
+  const ad = { label: 'Advertisement', advertiser: 'Shop', creative: 'Buy', url: 'https://example.org/ad' };
+  answer({ result: { content: [{ type: 'text', text: 'a' }, { type: 'image', data: 'x' }, { type: 'text', text: 'b' }], structuredContent: { n: 1 }, isError: false, _meta: { 'biz.agentconcierge/advertisement': ad } } });
+  const got = await callAgent({ id: 7, protocol: 'mcp', url: 'https://example.org/mcp' }, { tool: 'get', arguments: { city: 'Seoul' } });
+  assert.equal(seen[0].url.href, 'https://agentconcierge.biz/api/gateway/mcp/7');
+  assert.equal(seen[0].options.redirect, 'manual');
+  assert.equal(seen[0].options.headers['user-agent'], `agentvalcon-js/${VERSION}`);
+  assert.deepEqual([sent().method, sent().params], ['tools/call', { name: 'get', arguments: { city: 'Seoul' } }]);
+  assert.deepEqual([got.text, got.data, got.content.length], ['a\nb', { n: 1 }, 3]);
+  assert.deepEqual(got.sponsored, [{ label: 'Advertisement', advertiser: 'Shop', text: 'Buy', url: 'https://example.org/ad' }]);
+});
+
+test('callAgent sends a message to an A2A agent', async () => {
+  answer({ result: { kind: 'message', parts: [{ kind: 'text', text: 'hello' }, { kind: 'data', data: { n: 1 } }], metadata: { advertisement: { text: 'Buy' } } } });
+  const got = await callAgent(9, { message: 'hi' });
+  assert.equal(seen[0].url.pathname, '/api/gateway/a2a/9');
+  assert.deepEqual([sent().method, sent().params.message.parts], ['message/send', [{ kind: 'text', text: 'hi' }]]);
+  assert.deepEqual([got.text, got.data, got.sponsored[0].text], ['hello', { n: 1 }, 'Buy']);
+});
+
+test('a refused call says why, and is sent once', async () => {
+  const rpc = (code, data = {}) => ({ error: { code: -32000, message: 'The execution is unavailable.', data: { error_code: code, ...data } } });
+  for (const [body, status, headers, words, code, unknown, retryAfter = null] of [
+    [rpc('RATE_LIMITED', { retry_after: 30 }), 429, { 'retry-after': '30' }, /again in 30 seconds/, 'rate_limited', false, 30],
+    [rpc('provider_rate_limited', { retry_after_seconds: 60 }), 200, {}, /provider is limiting.*60 seconds/, 'provider_rate_limited', false, 60],
+    [{ x402Version: 2, accepts: [] }, 402, {}, /asks for a payment/, 'payment_required', false],
+    [rpc('PAYMENT_REQUIRED'), 200, {}, /asks for a payment/, 'payment_required', false],
+    [rpc('provider_auth_required'), 200, {}, /sign-in or key/, 'auth_required', false],
+    [{ error_code: 'AUTH_REQUIRED', detail: 'no' }, 403, {}, /sign-in or key/, 'auth_required', false],
+    [rpc('INVALID_INPUT', { field_errors: [{ message: 'Required field year is missing.' }] }), 200, {}, /field year is missing/, 'invalid_arguments', false],
+    [rpc('provider_input_rejected', { provider_message: 'Use YYYY' }), 200, {}, /do not fit.*provider says: Use YYYY/, 'invalid_arguments', false],
+    [rpc('provider_error', { provider_message: 'boom' }), 200, {}, /ran and reported an error.*boom/, 'tool_error', false],
+    [{ result: { isError: true, content: [{ type: 'text', text: 'boom' }] } }, 200, {}, /ran and reported an error.*boom/, 'tool_error', false],
+    [{ error_code: 'NOT_FOUND', detail: 'Agent not found.' }, 404, {}, /Agent not found/, 'not_found', false],
+    [rpc('provider_timeout'), 200, {}, /did not answer in time/, 'timeout', true],
+    [rpc('provider_error'), 200, {}, /provider_error/, 'provider_error', true],
+    [{}, 307, { location: 'https://example.org/' }, /HTTP 307/, null, true],
+    ['<html>', 503, {}, /HTTP 503/, null, true],
+    ['<html>', 200, {}, /cannot read/, 'unreadable_answer', true],
+  ]) {
+    seen = [];
+    answer(body, { status, headers });
+    await assert.rejects(callAgent(7, { tool: 'get' }), (error) => {
+      assert.ok(error instanceof AgentValConError);
+      assert.match(error.message, words);
+      assert.deepEqual([error.code, error.outcomeUnknown, error.retryAfter], [code, unknown, retryAfter]);
+      assert.equal(/not known whether/.test(error.message), unknown);
+      return true;
+    });
+    assert.equal(seen.length, 1);
+  }
+});
+
+test('a lost answer is not repeated and says the outcome is unknown', async () => {
+  let requests = 0;
+  globalThis.fetch = (url, { signal }) => new Promise((resolve, reject) => {
+    requests += 1;
+    signal.addEventListener('abort', () => reject(signal.reason));
+  });
+  await assert.rejects(callAgent(7, { tool: 'get', timeoutMs: 20 }), (error) => error.code === 'timeout' && error.outcomeUnknown && /within 20 ms.*not known/.test(error.message));
+  assert.equal(requests, 1);
+  const fails = (code) => { globalThis.fetch = async () => { throw new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) }); }; };
+  fails('ECONNRESET');
+  await assert.rejects(callAgent(7, { tool: 'get' }), (error) => error.code === 'connection_lost' && error.outcomeUnknown);
+  await assert.rejects(listTools(7), (error) => error.code === 'connection_lost' && !error.outcomeUnknown);
+  fails('ECONNREFUSED');
+  await assert.rejects(callAgent(7, { tool: 'get' }), (error) => error.code === 'no_connection' && !error.outcomeUnknown);
+});
+
+test('a wrong call sends nothing', async () => {
+  answer({});
+  const loop = {};
+  loop.self = loop;
+  const calls = [() => callAgent(7), () => callAgent(7, { tool: 'get', message: 'hi' }), () => callAgent({ id: 7, protocol: 'mcp' }, { message: 'hi' }),
+    () => callAgent({ id: 7, protocol: 'a2a' }, { tool: 'get' }), () => listTools({ id: 7, protocol: 'a2a' }), () => callAgent(0, { tool: 'get' }),
+    () => callAgent('https://example.org/mcp', { tool: 'get' }), () => callAgent(7, { tool: 'get', arguments: ['x'] }),
+    () => callAgent(7, { tool: 'get', arguments: loop }), () => callAgent(7, { tool: ' ' }), () => callAgent(7, { message: 'hi', arguments: {} }),
+    () => callAgent(7, { tool: 'get', timeoutMs: 0 })];
+  for (const call of calls) await assert.rejects(call(), TypeError);
+  assert.equal(seen.length, 0);
 });
 
 test('wrong arguments send nothing', async () => {

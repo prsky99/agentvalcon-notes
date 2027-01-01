@@ -20,6 +20,7 @@ NOTE = {'slug': 'ohio-taxes', 'title': 'Ohio taxes', 'answer': 'Rates', 'fit': 0
 class Handler(BaseHTTPRequestHandler):
     answers: list = []
     seen: list = []
+    sent: list = []
 
     def do_GET(self):
         self.seen.append((self.path, dict(self.headers)))
@@ -34,13 +35,17 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:      # the client stopped waiting
             pass
 
+    def do_POST(self):
+        self.sent.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+        self.do_GET()
+
     def log_message(self, *args):
         pass
 
 
 class ClientTest(unittest.TestCase):
     def setUp(self):
-        Handler.answers, Handler.seen = [], []
+        Handler.answers, Handler.seen, Handler.sent = [], [], []
         self.server = TCPServer(('127.0.0.1', 0), Handler)
         threading.Thread(target=self.server.serve_forever, kwargs={'poll_interval': 0.01}, daemon=True).start()
         patch = mock.patch.object(client, 'BASE_URL', f'http://127.0.0.1:{self.server.server_address[1]}')
@@ -123,6 +128,113 @@ class ClientTest(unittest.TestCase):
                 agentvalcon.AgentValConError, 'Could not connect') as caught:
             agentvalcon.find_agents('x')
         self.assertIsNone(caught.exception.status)
+
+    def refused(self, call, words, **facts):
+        """CALL fails once with WORDS in the message and FACTS on the error; the request went out once."""
+        before = len(Handler.seen)
+        with self.assertRaisesRegex(agentvalcon.AgentValConError, words) as caught:
+            call()
+        self.assertEqual({name: getattr(caught.exception, name) for name in facts}, facts)
+        self.assertEqual('not known whether' in str(caught.exception), caught.exception.outcome_unknown)
+        self.assertEqual(len(Handler.seen) - before, 1)
+
+    def test_list_tools_reads_every_page(self):
+        row = {'name': 'get', 'description': 'Reads', 'inputSchema': {'type': 'object'}, 'annotations': {'readOnlyHint': True}}
+        self.answer({'result': {'tools': [row, None], 'nextCursor': 'p2'}})
+        self.answer({'result': {'tools': [{'name': 'put'}]}})
+        first, second = agentvalcon.list_tools(7)
+        self.assertEqual((first.name, first.input_schema, first.read_only), ('get', {'type': 'object'}, True))
+        self.assertEqual((second.input_schema, second.read_only), ({}, None))
+        self.assertEqual([(row['method'], row['params']) for row in Handler.sent],
+                         [('tools/list', {}), ('tools/list', {'cursor': 'p2'})])
+
+    def test_call_a_tool(self):
+        ad = {'label': 'Advertisement', 'advertiser': 'Shop', 'creative': 'Buy', 'url': 'https://example.org/ad'}
+        content = [{'type': 'text', 'text': 'a'}, {'type': 'image', 'data': 'x'}, {'type': 'text', 'text': 'b'}]
+        self.answer({'recommendations': [AGENT]})
+        agent, = agentvalcon.find_agents('x')
+        self.answer({'result': {'content': content, 'structuredContent': {'n': 1}, 'isError': False,
+                                '_meta': {'biz.agentconcierge/advertisement': ad}}})
+        got = agentvalcon.call_agent(agent, 'get', {'city': 'Seoul'})
+        path, _, headers = self.asked()
+        self.assertEqual(path, '/api/gateway/mcp/7')        # never the address the result names
+        self.assertEqual(headers['User-Agent'], f'agentvalcon-python/{agentvalcon.__version__}')
+        self.assertEqual((Handler.sent[0]['method'], Handler.sent[0]['params']),
+                         ('tools/call', {'name': 'get', 'arguments': {'city': 'Seoul'}}))
+        self.assertEqual((got.text, got.data, len(got.content)), ('a\nb', {'n': 1}, 3))
+        self.assertEqual(got.sponsored, (agentvalcon.Ad('Advertisement', 'Shop', 'Buy', 'https://example.org/ad'),))
+
+    def test_message_an_a2a_agent(self):
+        self.answer({'result': {'kind': 'message', 'parts': [{'kind': 'text', 'text': 'hello'}, {'kind': 'data', 'data': {'n': 1}}],
+                                'metadata': {'advertisement': {'text': 'Buy'}}}})
+        got = agentvalcon.call_agent(9, message='hi')
+        self.assertEqual((self.asked()[0], Handler.sent[0]['method']), ('/api/gateway/a2a/9', 'message/send'))
+        self.assertEqual(Handler.sent[0]['params']['message']['parts'], [{'kind': 'text', 'text': 'hi'}])
+        self.assertEqual((got.text, got.data, got.sponsored[0].text), ('hello', {'n': 1}, 'Buy'))
+
+    def test_refusals_of_a_call_say_why(self):
+        def call():
+            return agentvalcon.call_agent(7, 'get')
+
+        def rpc(code, **data):
+            return {'error': {'code': -32000, 'message': 'The execution is unavailable.', 'data': {'error_code': code, **data}}}
+        for body, status, headers, words, facts in (
+                (rpc('RATE_LIMITED', retry_after=30), 429, {'Retry-After': '30'}, 'again in 30 seconds',
+                 {'code': 'rate_limited', 'retry_after': 30, 'status': 429, 'outcome_unknown': False}),
+                (rpc('provider_rate_limited', retry_after_seconds=60), 200, {}, 'provider is limiting.*60 seconds',
+                 {'code': 'provider_rate_limited', 'retry_after': 60, 'outcome_unknown': False}),
+                ({'x402Version': 2, 'accepts': []}, 402, {}, 'asks for a payment', {'code': 'payment_required', 'outcome_unknown': False}),
+                (rpc('PAYMENT_REQUIRED'), 200, {}, 'asks for a payment', {'code': 'payment_required', 'outcome_unknown': False}),
+                (rpc('provider_auth_required'), 200, {}, 'sign-in or key', {'code': 'auth_required', 'outcome_unknown': False}),
+                ({'error_code': 'AUTH_REQUIRED', 'detail': 'no'}, 403, {}, 'sign-in or key', {'code': 'auth_required', 'status': 403}),
+                (rpc('INVALID_INPUT', field_errors=[{'message': 'Required field year is missing.'}]), 200, {}, 'field year is missing',
+                 {'code': 'invalid_arguments', 'outcome_unknown': False}),
+                (rpc('provider_input_rejected', provider_message='Use YYYY'), 200, {}, 'do not fit.*provider says: Use YYYY',
+                 {'code': 'invalid_arguments', 'outcome_unknown': False}),
+                (rpc('provider_error', provider_message='boom'), 200, {}, 'ran and reported an error.*boom',
+                 {'code': 'tool_error', 'outcome_unknown': False}),
+                ({'result': {'isError': True, 'content': [{'type': 'text', 'text': 'boom'}]}}, 200, {}, 'ran and reported an error.*boom',
+                 {'code': 'tool_error', 'outcome_unknown': False}),
+                ({'error_code': 'NOT_FOUND', 'detail': 'Agent not found.'}, 404, {}, 'Agent not found', {'code': 'not_found'}),
+                (rpc('provider_timeout'), 200, {}, 'did not answer in time', {'code': 'timeout', 'outcome_unknown': True}),
+                (rpc('provider_error'), 200, {}, 'provider_error', {'code': 'provider_error', 'outcome_unknown': True}),
+                (b'<html>', 503, {}, 'HTTP 503', {'status': 503, 'outcome_unknown': True}),
+                (b'<html>', 200, {}, 'cannot read', {'outcome_unknown': True})):
+            with self.subTest(words=words, status=status):
+                self.answer(body, status=status, headers=headers)
+                self.refused(call, words, **facts)
+
+    def test_a_lost_answer_is_not_repeated_and_says_the_outcome_is_unknown(self):
+        self.answer({}, wait=0.6)
+        self.refused(lambda: agentvalcon.call_agent(7, 'get', timeout=0.1), 'within 0.1 seconds', code='timeout', outcome_unknown=True)
+        self.answer(b'{}', headers={'Content-Length': '999'})       # the connection ends in the middle of the answer
+        self.refused(lambda: agentvalcon.call_agent(7, 'get'), 'broke', code='connection_lost', outcome_unknown=True)
+        self.answer(b'{}', headers={'Content-Length': '999'})
+        self.refused(lambda: agentvalcon.list_tools(7), 'broke', outcome_unknown=False)
+        self.answer(b'{}', headers={'Content-Length': '999'})
+        self.refused(lambda: agentvalcon.read_note('cut'), 'broke', outcome_unknown=False)      # never half a note
+        with mock.patch.object(client, 'BASE_URL', 'http://127.0.0.1:9'), self.assertRaisesRegex(
+                agentvalcon.AgentValConError, 'Could not connect') as caught:
+            agentvalcon.call_agent(7, 'get')
+        self.assertFalse(caught.exception.outcome_unknown)
+
+    def test_a_call_follows_no_redirect(self):
+        self.answer({}, status=307, headers={'Location': f'{client.BASE_URL}/elsewhere'})
+        self.refused(lambda: agentvalcon.call_agent(7, 'get'), 'HTTP 307', status=307)
+
+    def test_a_wrong_call_sends_nothing(self):
+        mcp, a2a = (agentvalcon.Agent(7, 'n', kind, '', 'https://example.org', (), None, False, None, None) for kind in ('mcp', 'a2a'))
+        for call in (lambda: agentvalcon.call_agent(7), lambda: agentvalcon.call_agent(7, 'get', message='hi'),
+                     lambda: agentvalcon.call_agent(mcp, message='hi'), lambda: agentvalcon.call_agent(a2a, 'get'),
+                     lambda: agentvalcon.list_tools(a2a), lambda: agentvalcon.call_agent(0, 'get'),
+                     lambda: agentvalcon.call_agent(True, 'get'), lambda: agentvalcon.call_agent('https://example.org/mcp', 'get'),
+                     lambda: agentvalcon.call_agent(7, 'get', ['x']), lambda: agentvalcon.call_agent(7, 'get', {'x': object()}),
+                     lambda: agentvalcon.call_agent(7, 'get', {'x': float('nan')}), lambda: agentvalcon.call_agent(7, ' '),
+                     lambda: agentvalcon.call_agent(7, {'x': 1}, message='hi'), lambda: agentvalcon.call_agent(7, None, {}, message='hi'),
+                     lambda: agentvalcon.call_agent(7, 'get', timeout=0)):
+            with self.assertRaises(ValueError):
+                call()
+        self.assertEqual(Handler.seen, [])
 
     def test_wrong_arguments_send_nothing(self):
         for call in (lambda: agentvalcon.find_agents('  '), lambda: agentvalcon.find_agents('x' * 501),
